@@ -8,6 +8,7 @@ import com.cachat.util.StringUtil;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import nextapp.echo.app.*;
@@ -452,7 +453,8 @@ public abstract class BaseApp extends ApplicationInstance implements LocalisedIt
      */
     public void showException(Exception ex) {
         logger.log(Level.SEVERE, "Exception displayed to user", ex);
-        addWindow(new MessagePane(app, ex.getMessage(), "error", "<pre>" + StringUtil.valueOf(ex) + "</pre>", MessagePane.Icon.ERROR, 800, 600, true), null);
+        CompletableFuture.runAsync(() -> enqueueTask(()
+                -> addWindow(new MessagePane(app, ex.getMessage(), "error", "<pre>" + StringUtil.valueOf(ex) + "</pre>", MessagePane.Icon.ERROR, 800, 600, true), null)));
     }
 
     /**

@@ -396,7 +396,7 @@ public abstract class BaseMainPaneV6 extends MainPane {
         if (w != null && w.isModal()) {
             add(w);
             modalWindow = w;
-            w.addWindowPaneListener((WindowPaneEvent e) -> modalClosing());
+            //w.addWindowPaneListener((WindowPaneEvent e) -> modalClosing());
             return;
         }
         if (activeCE != null) {
