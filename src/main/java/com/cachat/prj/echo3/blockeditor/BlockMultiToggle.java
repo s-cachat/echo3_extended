@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import jakarta.validation.Validator;
+import java.util.TreeMap;
 import nextapp.echo.app.Grid;
 import nextapp.echo.app.Insets;
 import nextapp.echo.app.Row;
@@ -37,7 +38,7 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
     /**
      * la map checkbox vers objet
      */
-    protected Map<ToggleButtonEx, TypeObjet> items = new HashMap<>();
+    protected final Map<ToggleButtonEx, TypeObjet> items;
 
     /**
      * la liste a renseigner
@@ -49,15 +50,18 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         BlockMultiToggle bmc = (BlockMultiToggle) bf;
         this.unSelectedStyleName = ((BlockMultiToggle< TypeObjet>) bf).unSelectedStyleName;
         this.selectedStyleName = ((BlockMultiToggle< TypeObjet>) bf).selectedStyleName;
+        Set<Map.Entry<ToggleButtonEx, TypeObjet>> lst = ((BlockMultiToggle< TypeObjet>) bf).items.entrySet();
+        items = lst.stream().allMatch(a -> a instanceof Comparable) ? new TreeMap() : new HashMap<>();
         ((BlockMultiToggle< TypeObjet>) bf).items.entrySet().forEach((x) -> items.put(new ToggleButtonEx(x.getKey().getText(), x.getKey().getToolTipText(), unSelectedStyleName, selectedStyleName), x.getValue()));
         createGrid(bmc.localisedItem, ((Grid) bmc.editor).getSize());
         items.keySet().forEach(a -> editor.add(a));
     }
-
     /**
      * Constructeur pour utiliser une liste spécifique de valeurs. Doit appeler
-     * createGrid, puis remplir la map items et ajouter les checkboxex a editor
-     *@param unSelectedStyleName le nom du style de bouton quand il n'est pas
+     * createGrid, puis remplir la map items et ajouter les checkboxex a editor.
+     * La liste n'est pas triée
+     *
+     * @param unSelectedStyleName le nom du style de bouton quand il n'est pas
      * sélectionné
      * @param selectedStyleName le nom du style de bouton quand il est
      * sélectionné
@@ -68,6 +72,7 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         super(li, property);
         this.unSelectedStyleName = unSelectedStyleName;
         this.selectedStyleName = selectedStyleName;
+        items = new HashMap<>();
     }
 
     /**
@@ -105,8 +110,9 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         super(li, property);
         this.unSelectedStyleName = unSelectedStyleName;
         this.selectedStyleName = selectedStyleName;
+        this.items = items.stream().allMatch(a -> a instanceof Comparable) ? new TreeMap() : new HashMap<>();
         createGrid(li, cols);
-        setList(items, propLib,tooltip);
+        setList(items, propLib, tooltip);
     }
 
     /**
@@ -125,6 +131,7 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         super(li, property);
         this.unSelectedStyleName = unSelectedStyleName;
         this.selectedStyleName = selectedStyleName;
+        this.items = Comparable.class.isAssignableFrom(items) ? new TreeMap() : new HashMap<>();
         createGrid(li, cols);
         setList(items);
     }
@@ -165,8 +172,9 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         super(li, property);
         this.unSelectedStyleName = unSelectedStyleName;
         this.selectedStyleName = selectedStyleName;
+        this.items = items.stream().allMatch(a -> a instanceof Comparable) ? new TreeMap() : new HashMap<>();
         createGrid(li, cols);
-        setList(items, propLib,tooltip);
+        setList(items, propLib, tooltip);
     }
 
     /**
@@ -185,6 +193,7 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
         super(li, property);
         this.unSelectedStyleName = unSelectedStyleName;
         this.selectedStyleName = selectedStyleName;
+        this.items = items.keySet().stream().allMatch(a -> a instanceof Comparable) ? new TreeMap() : new HashMap<>();        
         createGrid(li, cols);
         setList(items);
     }
@@ -215,13 +224,15 @@ public class BlockMultiToggle<TypeObjet> extends BlockField<Grid> {
      * @param propLib la propriété a afficher
      * @param tooltip la propriété a mettre en tooltip
      */
-    public final void setList(Collection<TypeObjet> items, String propLib,String tooltip) {
+    public final void setList(Collection<TypeObjet> items, String propLib, String tooltip) {
         this.items.clear();
         if (editor != null) {
             editor.removeAll();
             items.forEach((o) -> {
                 ToggleButtonEx cb = new ToggleButtonEx(BeanTools.get(o, propLib), unSelectedStyleName, selectedStyleName);
-                if (tooltip!=null)cb.setToolTipText(BeanTools.get(o, tooltip));
+                if (tooltip != null) {
+                    cb.setToolTipText(BeanTools.get(o, tooltip));
+                }
                 this.items.put(cb, o);
                 editor.add(cb);
             });
