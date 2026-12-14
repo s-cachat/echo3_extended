@@ -1,5 +1,6 @@
 package com.cachat.prj.echo3.base;
 
+import com.cachat.prj.echo3.ng.BackButton;
 import com.cachat.prj.echo3.ng.ButtonEx;
 import com.cachat.prj.echo3.ng.ContainerEx;
 import com.cachat.prj.echo3.ng.LabelEx;
@@ -137,7 +138,7 @@ public abstract class BaseMainPaneV6 extends MainPane {
     /**
      * bouton pour fermer une fenêtre plein écran
      */
-    protected Button backBtn;
+    protected BackButton backBtn;
 
     /**
      * action listener sur le bouton close
@@ -250,11 +251,11 @@ public abstract class BaseMainPaneV6 extends MainPane {
                 });
                 r.add(helpBtn);
             }
-            backBtn = new Button(app.getStyles().getIcon("arrowLeft"));
+            backBtn = new BackButton();
             backBtn.setStyleName("ContextButton");
             backBtn.setVisible(false);
             r.add(backBtn);
-            backBtn.addActionListener(closeBtnListener = e -> {
+            backBtn.addBackListener(closeBtnListener = e -> {
                 if (activeWindow != null) {
                     try {
                         activeWindow.userClose();

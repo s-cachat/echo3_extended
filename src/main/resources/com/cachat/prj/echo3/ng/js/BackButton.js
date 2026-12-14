@@ -1,41 +1,87 @@
 BackButton = {};
-
-BackButton.Sync = Core.extend(Echo.Sync.Button, {
+BackButton = Core.extend(Echo.Component, {
     $load: function () {
-        console.log("BackButton load");
+        Echo.ComponentFactory.registerType("BackButton", this);
+    },
+    componentType: "BackButton"
+});
+BackButton.Sync = Core.extend(Echo.Render.ComponentSync, {
+    $load: function () {
         Echo.Render.registerPeer("BackButton", this);
         componentType : "BackButton";
-
-        if (window.history && history.pushState) {
-            window.addEventListener('load', function () {
-                console.log("BackButton : add event manager");
-                history.pushState(-1, null);
-                history.pushState(0, null);
-                history.pushState(1, null);
-                history.go(-1);
-
-                this.addEventListener('popstate', function (event, state) {
-                    state = event.state;
-                    if (state) {
-                        event = document.createEvent('Event');
-                        console.log("BackButton : event ", (state > 0 ? 'next' : 'previous'));
-                        history.go(-state);
-                    }
-                }, false);
-            }, false);
-        }
-
     },
+    renderDisplay: function (update, parentElement) {
+    },
+    sasInitialise: false,
     renderAdd: function (update, parentElement) {
-        console.log("BackButton renderAdd");
+        if (this) {
+            if (this.component){
+                            }else{
+                return;
+            }
+        }
+        const _this = this;
 
+
+        if (window.history && history.pushState ) {
+            _this.initialiserSasHistorique();
+
+            // Ré-arme au premier clic pour contourner la sécurité anti-spam de Chrome/Mobile
+            document.addEventListener('click', function () {
+                if (history.state === null) {
+                    _this.sasInitialise = false;
+                    _this.initialiserSasHistorique();
+                }
+            }, {once: true});
+            if (window._echo3PopState) {
+                //console.log("BackButton event handler already there");
+            } else {
+                //console.log("BackButton event handler adding");
+                window._echo3PopState = function (event) {
+                    const state = event.state;
+                    if (state === -1 || state === 1) {
+                        const direction = state > 0 ? 'forward' : 'back';
+                        console.log('BackButton : event', direction);
+                        history.go(-state);
+                        if (state !== 0) {
+                            if (_this) {
+                                if (_this.component) {
+                                    _this.component.fireEvent({type: "action", source: _this.component, actionCommand: direction});
+                                }
+                            }
+                        }
+                    }
+                };
+                window.addEventListener('popstate', window._echo3PopState, false);
+            }
+        }
     },
 
     renderDispose: function (update) {
         console.log("BackButton renderDispose");
+        if (window._echo3PopState) {
+            window.removeEventListener('popstate', window._echo3PopState);
+        }
+        window._echo3PopState=null;
     },
 
     renderUpdate: function (update) {
-        console.log("BackButton renderUpdate");
+    },
+
+    initialiserSasHistorique: function () {
+        if (this.sasInitialise) {
+            console.log("BackButton : already init");
+            return;
+        } else {
+            console.log("BackButton : init");
+        }
+        this.sasInitialise = true;
+
+        console.log('BackButton : add event manager');
+        history.pushState(-1, '');
+        history.pushState(0, '');
+        history.pushState(1, '');
+        history.go(-1); // Place le curseur sur l'état 0
     }
+
 });

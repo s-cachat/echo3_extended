@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.ArrayList;
 import nextapp.echo.app.event.ActionEvent;
 import nextapp.echo.app.event.ActionListener;
-import java.util.logging.Logger;
 
 /**
- * un composant gérant l'historique du navigateur
+ * un composant gérant l'historique du navigateur. Il fonctionne comme un
+ * bouton, et l'appui sur le retour du navigateur l'active aussi.
  *
  * @author scachat
  */
@@ -63,16 +63,25 @@ public class BackButton extends Component {
         forwardListener.remove(al);
     }
 
-    public void setAction(String action) {
-        Logger.getLogger(getClass().getSimpleName()).severe("BackButton Action " + action);
-        switch (action) {
-            case "forward": {
-                ActionEvent ae = new ActionEvent(this, action);
-                forwardListener.forEach(a -> a.actionPerformed(ae));
-            }
-            case "back": {
-                ActionEvent ae = new ActionEvent(this, action);
-                backListener.forEach(a -> a.actionPerformed(ae));
+    /**
+     * @see nextapp.echo.app.Component#processInput(java.lang.String,
+     * java.lang.Object)
+     */
+    @Override
+    public void processInput(String name, Object value) {
+        super.processInput(name, value);
+        if (name != null) {
+            final String action = (String) value;
+            switch (name) {
+                case "forward": {
+                    ActionEvent ae = new ActionEvent(this, action);
+                    forwardListener.forEach(a -> a.actionPerformed(ae));
+                }
+                default:
+                case "back": {
+                    ActionEvent ae = new ActionEvent(this, action);
+                    backListener.forEach(a -> a.actionPerformed(ae));
+                }
             }
         }
     }
