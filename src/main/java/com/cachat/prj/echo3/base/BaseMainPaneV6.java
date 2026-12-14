@@ -133,11 +133,14 @@ public abstract class BaseMainPaneV6 extends MainPane {
      * le conteneur des boutons contextuels dans le header (eg. "X", "?")
      */
     protected ContainerEx contextButtonsCE;
-
     /**
      * bouton pour fermer une fenêtre plein écran
      */
-    protected BackButton backBtn;
+    protected Button backBtn;
+    /**
+     * bouton pour fermer une fenêtre plein écran
+     */
+    protected BackButton backBtn2;
 
     /**
      * action listener sur le bouton close
@@ -250,11 +253,7 @@ public abstract class BaseMainPaneV6 extends MainPane {
                 });
                 r.add(helpBtn);
             }
-            backBtn = new BackButton();
-            backBtn.setStyleName("ContextButton");
-            backBtn.setVisible(false);
-            r.add(backBtn);
-            backBtn.addBackListener(closeBtnListener = e -> {
+            closeBtnListener = e -> {
                 if (activeWindow != null) {
                     try {
                         activeWindow.userClose();
@@ -262,7 +261,15 @@ public abstract class BaseMainPaneV6 extends MainPane {
                         logger.log(Level.SEVERE, "Erreur", t);
                     }
                 }
-            });
+            };
+            backBtn2 = new BackButton();
+            r.add(backBtn2);
+            backBtn2.addBackListener(closeBtnListener);
+            backBtn = new Button(app.getStyles().getIcon("arrowLeft"));
+            backBtn.setStyleName("ContextButton");
+            backBtn.setVisible(false);
+            r.add(backBtn);
+            backBtn.addActionListener(closeBtnListener);
 
             // Vertical menu (main menu)
             menu1CE = new ContainerEx();
@@ -723,7 +730,6 @@ public abstract class BaseMainPaneV6 extends MainPane {
             if (menuManager != null && menuManager.canUse(mel, app.getUser(), app.isSuperAdmin())) {
                 ButtonEx button = new ButtonEx(app.getString(mel.getLabel()), mel.getIcon() != null ? app.getStyles().getIcon(mel.getIcon()) : null);
                 button.setStyleName("Menu2");
-            
 
                 final ActionListener al;
                 if (mel instanceof MenuItem menuItem) {
@@ -742,10 +748,10 @@ public abstract class BaseMainPaneV6 extends MainPane {
                     al = null;
                 }
                 button.addActionListener(al);
-                    row.add(button);
+                row.add(button);
                 mp.addMenuItem(button);
                 addMenu2Button(mel, button);
-               
+
             }
         }
         menu2CE.add(row);
