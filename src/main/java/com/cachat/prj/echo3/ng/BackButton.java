@@ -1,18 +1,19 @@
 package com.cachat.prj.echo3.ng;
 
-import nextapp.echo.app.Component;
 import java.util.List;
 import java.util.ArrayList;
 import nextapp.echo.app.event.ActionEvent;
 import nextapp.echo.app.event.ActionListener;
 import java.util.logging.Logger;
+import nextapp.echo.app.ImageReference;
 
 /**
- * un composant gérant l'historique du navigateur
+ * un composant gérant l'historique du navigateur. Il fonctionne comme un
+ * bouton, et l'appui sur le retour du navigateur l'active aussi.
  *
  * @author scachat
  */
-public class BackButton extends Component {
+public class BackButton extends ButtonEx {
 
     public static final String ACTION_EVENT = "action";
     /**
@@ -25,6 +26,18 @@ public class BackButton extends Component {
     private List<ActionListener> forwardListener = new ArrayList<>();
 
     public BackButton() {
+    }
+
+    public BackButton(String text) {
+        super(text);
+    }
+
+    public BackButton(ImageReference icon) {
+        super(icon);
+    }
+
+    public BackButton(String text, ImageReference icon) {
+        super(text, icon);
     }
 
     /**
