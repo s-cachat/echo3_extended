@@ -1,11 +1,10 @@
 package com.cachat.prj.echo3.ng;
 
+import nextapp.echo.app.Component;
 import java.util.List;
 import java.util.ArrayList;
 import nextapp.echo.app.event.ActionEvent;
 import nextapp.echo.app.event.ActionListener;
-import java.util.logging.Logger;
-import nextapp.echo.app.ImageReference;
 
 /**
  * un composant gérant l'historique du navigateur. Il fonctionne comme un
@@ -13,7 +12,7 @@ import nextapp.echo.app.ImageReference;
  *
  * @author scachat
  */
-public class BackButton extends ButtonEx {
+public class BackButton extends Component {
 
     public static final String ACTION_EVENT = "action";
     /**
@@ -26,18 +25,6 @@ public class BackButton extends ButtonEx {
     private List<ActionListener> forwardListener = new ArrayList<>();
 
     public BackButton() {
-    }
-
-    public BackButton(String text) {
-        super(text);
-    }
-
-    public BackButton(ImageReference icon) {
-        super(icon);
-    }
-
-    public BackButton(String text, ImageReference icon) {
-        super(text, icon);
     }
 
     /**
@@ -76,16 +63,25 @@ public class BackButton extends ButtonEx {
         forwardListener.remove(al);
     }
 
-    public void setAction(String action) {
-        Logger.getLogger(getClass().getSimpleName()).severe("BackButton Action " + action);
-        switch (action) {
-            case "forward": {
-                ActionEvent ae = new ActionEvent(this, action);
-                forwardListener.forEach(a -> a.actionPerformed(ae));
-            }
-            case "back": {
-                ActionEvent ae = new ActionEvent(this, action);
-                backListener.forEach(a -> a.actionPerformed(ae));
+    /**
+     * @see nextapp.echo.app.Component#processInput(java.lang.String,
+     * java.lang.Object)
+     */
+    @Override
+    public void processInput(String name, Object value) {
+        super.processInput(name, value);
+        if (name != null) {
+            final String action = (String) value;
+            switch (name) {
+                case "forward": {
+                    ActionEvent ae = new ActionEvent(this, action);
+                    forwardListener.forEach(a -> a.actionPerformed(ae));
+                }
+                default:
+                case "back": {
+                    ActionEvent ae = new ActionEvent(this, action);
+                    backListener.forEach(a -> a.actionPerformed(ae));
+                }
             }
         }
     }

@@ -250,11 +250,11 @@ public abstract class BaseMainPaneV6 extends MainPane {
                 });
                 r.add(helpBtn);
             }
-            backBtn = new BackButton(app.getStyles().getIcon("arrowLeft"));
+            backBtn = new BackButton();
             backBtn.setStyleName("ContextButton");
             backBtn.setVisible(false);
             r.add(backBtn);
-            backBtn.addActionListener(closeBtnListener = e -> {
+            backBtn.addBackListener(closeBtnListener = e -> {
                 if (activeWindow != null) {
                     try {
                         activeWindow.userClose();
@@ -379,7 +379,9 @@ public abstract class BaseMainPaneV6 extends MainPane {
      */
     @Override
     public void removeWindow(WindowPane w) {
-
+        if (w == modalWindow) {
+            modalClosing();
+        }
     }
 
     public void modalClosing() {
@@ -394,7 +396,7 @@ public abstract class BaseMainPaneV6 extends MainPane {
         if (w != null && w.isModal()) {
             add(w);
             modalWindow = w;
-            w.addWindowPaneListener((WindowPaneEvent e) -> modalClosing());
+            //w.addWindowPaneListener((WindowPaneEvent e) -> modalClosing());
             return;
         }
         if (activeCE != null) {
