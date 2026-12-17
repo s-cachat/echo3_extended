@@ -138,7 +138,11 @@ public abstract class BaseMainPaneV6 extends MainPane {
     /**
      * bouton pour fermer une fenêtre plein écran
      */
-    protected BackButton backBtn;
+    protected ButtonEx backBtn;
+    /**
+     * bouton pour fermer une fenêtre plein écran
+     */
+    protected BackButton backBtn2;
 
     /**
      * action listener sur le bouton close
@@ -251,11 +255,7 @@ public abstract class BaseMainPaneV6 extends MainPane {
                 });
                 r.add(helpBtn);
             }
-            backBtn = new BackButton();
-            backBtn.setStyleName("ContextButton");
-            backBtn.setVisible(false);
-            r.add(backBtn);
-            backBtn.addBackListener(closeBtnListener = e -> {
+            closeBtnListener = e -> {
                 if (activeWindow != null) {
                     try {
                         activeWindow.userClose();
@@ -263,7 +263,15 @@ public abstract class BaseMainPaneV6 extends MainPane {
                         logger.log(Level.SEVERE, "Erreur", t);
                     }
                 }
-            });
+            };
+            backBtn2 = new BackButton();
+	    r.add(backBtn2);
+            backBtn2.addBackListener(closeBtnListener);
+            backBtn = new ButtonEx(app.getStyles().getIcon("arrowLeft"));
+            backBtn.setStyleName("ContextButton");
+            backBtn.setVisible(false);
+            r.add(backBtn);
+            backBtn.addActionListener(closeBtnListener);
 
             // Vertical menu (main menu)
             menu1CE = new ContainerEx();

@@ -39,6 +39,7 @@ BackButton.Sync = Core.extend(Echo.Render.ComponentSync, {
                 //console.log("BackButton event handler adding");
                 window._echo3PopState = function (event) {
                     const state = event.state;
+                     console.log('BackButton : event state', state);
                     if (state === -1 || state === 1) {
                         const direction = state > 0 ? 'forward' : 'back';
                         console.log('BackButton : event', direction);
