@@ -1,9 +1,12 @@
 package com.cachat.prj.echo3.base;
 
+import com.cachat.prj.echo3.api.ApiKeyManager;
 import com.cachat.prj.echo3.interfaces.User;
 import com.cachat.prj.echo3.mfa.MfaManager;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
+import java.util.Base64;
 import java.util.logging.Logger;
 import jakarta.servlet.GenericServlet;
 import jakarta.servlet.ServletException;
@@ -17,7 +20,8 @@ import jakarta.servlet.http.HttpSession;
  * sera stockée dans l'attribut user de l'objet requete. L'application sera dans
  * l'attribut app de la requete. Si aucune identité n'est trouvée, une erreur
  * 401 est renvoyée. L'authentification se fait soit sur des paramètres d'url
- * (username et pass), soit en authentification http basic.
+ * (username et pass), soit en authentification http basic. Les
+ * servlets qui redéfinissent getServiceApi acceptent aussi les clés d'API.
  *
  * @author scachat
  */
@@ -77,6 +81,12 @@ public abstract class AbstractAppServlet extends HttpServlet {
      */
     @Override
     public void service(HttpServletRequest req, HttpServletResponse res) throws IOException, ServletException {
+        String service = getServiceApi();
+        String[] cle = service == null ? null : lireCle(req.getHeader("Authorization"));
+        if (cle != null) {
+            serviceAvecCle(cle, service, req, res);
+            return;
+        }
         try {
             BaseApp app = (BaseApp) req.getSession().getAttribute(getAppName());
             req.setAttribute("app", app);
@@ -132,6 +142,68 @@ public abstract class AbstractAppServlet extends HttpServlet {
             session.set(null);
             app.set(null);
         }
+    }
+
+    /**
+     * traite une requete authentifiée par une clé d'API. Aucune session n'est
+     * créée : la clé est vérifiée à chaque requete, et ne donne pas accès à
+     * l'application.
+     */
+    private void serviceAvecCle(String[] cle, String service, HttpServletRequest req, HttpServletResponse res) throws IOException, ServletException {
+        if (!req.isSecure() && !"https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"))) {
+            logger.warning("Clé d'API refusée depuis " + req.getRemoteAddr() + " : connexion sans HTTPS");
+            res.sendError(HttpServletResponse.SC_FORBIDDEN, "HTTPS obligatoire");
+            return;
+        }
+        User user = ApiKeyManager.getInstance().verifier(cle[0], cle[1], service, req.getRemoteAddr());
+        if (user == null) {
+            res.setHeader("WWW-Authenticate", "BASIC realm=\"trafx\"");
+            res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Clé refusée");
+            return;
+        }
+        req.setAttribute("user", user);
+        super.service(req, res);
+    }
+
+    /**
+     * lit une clé d'API : soit "Basic" (identifiant et secret à la place du nom
+     * et du mot de passe), soit "Bearer identifiant.secret"
+     *
+     * @param auth l'entête Authorization
+     * @return l'identifiant et le secret, ou null si ce n'est pas une clé d'API
+     */
+    private static String[] lireCle(String auth) {
+        if (auth == null) {
+            return null;
+        }
+        String cle;
+        char separateur;
+        if (auth.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            cle = auth.substring(7).trim();
+            separateur = '.';
+        } else if (auth.regionMatches(true, 0, "Basic ", 0, 6)) {
+            try {
+                cle = new String(Base64.getDecoder().decode(auth.substring(6).trim()), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException ex) {
+                return null;
+            }
+            separateur = ':';
+        } else {
+            return null;
+        }
+        int i = cle.indexOf(separateur);
+        return i > 0 && cle.startsWith(ApiKeyManager.PREFIXE) ? new String[]{cle.substring(0, i), cle.substring(i + 1)} : null;
+    }
+
+    /**
+     * donne le nom du service que cette servlet offre à d'autres systèmes, avec
+     * une clé d'API. Par défaut, les clés d'API ne sont pas acceptées.
+     *
+     * @return le nom du service, ou null pour ne pas accepter de clé d'API
+     * @see ApiKeyManager
+     */
+    protected String getServiceApi() {
+        return null;
     }
 
     /**
