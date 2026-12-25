@@ -1,6 +1,7 @@
 package com.cachat.prj.echo3.base;
 
 import com.cachat.prj.echo3.interfaces.User;
+import com.cachat.prj.echo3.mfa.MfaManager;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.logging.Logger;
@@ -114,6 +115,10 @@ public abstract class AbstractAppServlet extends HttpServlet {
                         return;
                     }
                 }
+                if (user != null && !isMotDePasseSuffisant(user)) {
+                    logger.warning("Mot de passe seul refusé : second facteur nécessaire");
+                    user = null;
+                }
             }
             req.getSession().setAttribute("user", user);
             req.setAttribute("user", user);
@@ -138,6 +143,19 @@ public abstract class AbstractAppServlet extends HttpServlet {
      */
     public User validLogin(String user, String pass) {
         return com.cachat.prj.echo3.security.SecurityManager.getInstance().validLogin(user, pass);
+    }
+
+    /**
+     * teste si un mot de passe suffit pour authentifier cet utilisateur sur
+     * cette servlet, qui ne peut pas demander de second facteur. Par défaut, le
+     * refuse si le MFA est obligatoire ou si l'utilisateur l'a activé. Une
+     * servlet qui sert d'API à d'autres systèmes peut redéfinir cette méthode.
+     *
+     * @param user l'utilisateur, dont le mot de passe est valide
+     * @return true si l'accès est autorisé
+     */
+    protected boolean isMotDePasseSuffisant(User user) {
+        return MfaManager.getInstance().isMotDePasseSuffisant(user);
     }
 
     /**

@@ -32,6 +32,8 @@ module com.cachat.gui.echo3extended{
     exports com.cachat.prj.echo3.flotchart;
     exports com.cachat.prj.echo3.interfaces;
     exports com.cachat.prj.echo3.list;
+    exports com.cachat.prj.echo3.mfa;
+    opens com.cachat.prj.echo3.mfa;
     exports com.cachat.prj.echo3.models;
     exports com.cachat.prj.echo3.ng;
     exports com.cachat.prj.echo3.ng.able;

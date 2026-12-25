@@ -3,12 +3,14 @@ package com.cachat.prj.echo3.base;
 import com.cachat.prj.echo3.flotchart.FlotChartPeer;
 import com.cachat.prj.echo3.interfaces.Styles;
 import com.cachat.prj.echo3.interfaces.User;
+import com.cachat.prj.echo3.mfa.MfaManager;
 import com.cachat.util.CacheMap;
 import com.cachat.util.StringUtil;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import nextapp.echo.app.*;
@@ -78,11 +80,26 @@ public abstract class BaseApp extends ApplicationInstance implements LocalisedIt
      * l'identite de l'utilisateur connecte initialement (ne change pas lors
      * d'un impersonate)
      */
-    private User initialUser = null;
+    private volatile User initialUser = null;
     /**
      * l'identite de l'utilisateur connecte
      */
-    private User user = null;
+    private volatile User user = null;
+
+    /**
+     * MFA proposé aux utilisateurs
+     */
+    private boolean mfaPossible = false;
+    /**
+     * MFA exigé pour tous les utilisateurs
+     */
+    private boolean mfaObligatoire = false;
+    /**
+     * le thread qui authentifie un utilisateur, quand le MFA est possible. Tant
+     * que l'authentification n'est pas terminée, l'utilisateur n'est visible
+     * que de ce thread.
+     */
+    private volatile Thread authentification = null;
 
     /**
      * la cache des visioneurs d'images
@@ -251,7 +268,18 @@ public abstract class BaseApp extends ApplicationInstance implements LocalisedIt
         String c = BaseAppServlet.getCookies().getCookie(appCode() + ".stayConnected");
         if (c != null) {
             logger.log(Level.INFO, "stay connected login : {0}", user);
-            user = app.validTokenLogin(c);
+            User tokenUser = app.validTokenLogin(c);
+            if (tokenUser != null && isMfaObligatoire()) {
+                // sans second facteur, il faut repasser par le mot de passe
+                // pour en activer un
+                try {
+                    tokenUser = MfaManager.getInstance().isActif(tokenUser) ? tokenUser : null;
+                } catch (RuntimeException e) {
+                    logger.log(Level.SEVERE, "Erreur MFA", e);
+                    tokenUser = null;
+                }
+            }
+            user = tokenUser;
             ok = user != null;
         }
         if (!ok) {
@@ -269,6 +297,93 @@ public abstract class BaseApp extends ApplicationInstance implements LocalisedIt
                 mainPane.updateMenu();
                 app.toast(getString("app.autoLogin"));
             }
+        }
+    }
+
+    /**
+     * Authentifie un utilisateur : valide le mot de passe, puis si nécessaire
+     * demande le second facteur. Les fenêtres de connexion qui n'héritent pas
+     * de celles de la librairie doivent appeler cette méthode au lieu de
+     * validLogin.
+     *
+     * @param name l'utilisateur
+     * @param pass le mot de passe
+     * @param configurerMfa true si l'utilisateur demande à configurer son
+     * second facteur
+     * @param succes action à faire quand l'utilisateur est authentifié. Peut
+     * être appelée après le retour de cette méthode, si un code est demandé.
+     * @param echec action à faire en cas d'échec. Le paramètre est le message à
+     * afficher, ou null si l'utilisateur ou le mot de passe est invalide.
+     */
+    public void authentifier(String name, String pass, boolean configurerMfa, Consumer<User> succes, Consumer<String> echec) {
+        if (!isMfaPossible()) {
+            User u = app.validLogin(name, pass);
+            if (u != null) {
+                succes.accept(u);
+            } else {
+                echec.accept(null);
+            }
+            return;
+        }
+        // validLogin appelle généralement setUser : on garde l'état précédent
+        // pour le rétablir tant que le second facteur n'est pas validé
+        final Etat avant = new Etat();
+        final User u;
+        final Etat apres;
+        authentification = Thread.currentThread();
+        try {
+            u = app.validLogin(name, pass);
+            apres = new Etat();
+        } finally {
+            avant.retablir();
+            authentification = null;
+        }
+        if (u == null) {
+            echec.accept(null);
+            return;
+        }
+        final boolean actif;
+        try {
+            actif = MfaManager.getInstance().isActif(u);
+        } catch (RuntimeException ex) {
+            logger.log(Level.SEVERE, "Erreur MFA (MfaSecret est-elle déclarée dans persistence.xml ?)", ex);
+            echec.accept(getMfaString("erreur"));
+            return;
+        }
+        Runnable suite = () -> {
+            apres.retablir();
+            succes.accept(u);
+        };
+        if (actif || configurerMfa || isMfaObligatoire()) {
+            avant.deconnecter();
+            window.setContent(new MfaPane(this, u, name, actif ? MfaPane.Etape.CODE : MfaPane.Etape.ACTIVATION, configurerMfa, suite));
+        } else {
+            suite.run();
+        }
+    }
+
+    /**
+     * une copie de l'identité connectée
+     */
+    private class Etat {
+
+        private final User user = BaseApp.this.user;
+        private final User initialUser = BaseApp.this.initialUser;
+        private final boolean superAdmin = BaseApp.this.superAdmin;
+        private final Boolean initialSuperAdmin = BaseApp.this.initialSuperAdmin;
+
+        void retablir() {
+            BaseApp.this.user = user;
+            BaseApp.this.initialUser = initialUser;
+            BaseApp.this.superAdmin = superAdmin;
+            BaseApp.this.initialSuperAdmin = initialSuperAdmin;
+        }
+
+        void deconnecter() {
+            BaseApp.this.user = null;
+            BaseApp.this.initialUser = null;
+            BaseApp.this.superAdmin = false;
+            BaseApp.this.initialSuperAdmin = null;
         }
     }
 
@@ -770,7 +885,89 @@ public abstract class BaseApp extends ApplicationInstance implements LocalisedIt
      * @return l'identité
      */
     public User getUser() {
-        return user;
+        Thread t = authentification;
+        return t == null || t == Thread.currentThread() ? user : null;
+    }
+
+    /**
+     * propose ou non le MFA (code à usage unique, type FreeOTP) aux
+     * utilisateurs. A appeler à l'instanciation de l'application. La classe
+     * com.cachat.prj.echo3.mfa.MfaSecret doit être déclarée dans le
+     * persistence.xml de l'application.
+     *
+     * @param mfaPossible true pour que chaque utilisateur puisse l'activer
+     */
+    public void setMfaPossible(boolean mfaPossible) {
+        this.mfaPossible = mfaPossible;
+        configurerMfa();
+    }
+
+    /**
+     * teste si le MFA est proposé aux utilisateurs
+     *
+     * @return true si il est possible ou obligatoire
+     */
+    public boolean isMfaPossible() {
+        return mfaPossible || mfaObligatoire;
+    }
+
+    /**
+     * exige ou non le MFA pour tous les utilisateurs. Implique que le MFA est
+     * possible.
+     *
+     * @param mfaObligatoire true pour l'exiger
+     * @see #setMfaPossible(boolean)
+     */
+    public void setMfaObligatoire(boolean mfaObligatoire) {
+        this.mfaObligatoire = mfaObligatoire;
+        configurerMfa();
+    }
+
+    /**
+     * teste si le MFA est exigé pour tous les utilisateurs
+     *
+     * @return true si il est obligatoire
+     */
+    public boolean isMfaObligatoire() {
+        return mfaObligatoire;
+    }
+
+    private void configurerMfa() {
+        MfaManager.getInstance().configurer(getEntityManagerName(), mfaPossible, mfaObligatoire);
+    }
+
+    /**
+     * supprime le second facteur d'un utilisateur, par exemple si il a perdu
+     * son téléphone. A réserver aux administrateurs. Sans effet si le MFA
+     * n'est pas possible.
+     *
+     * @param user l'utilisateur
+     */
+    public void resetMfa(User user) {
+        if (isMfaPossible()) {
+            MfaManager.getInstance().supprimer(user);
+            storeLoginToken(user, null);
+        }
+    }
+
+    /**
+     * donne le nom affiché dans l'application d'authentification. Par défaut,
+     * le titre de l'application.
+     *
+     * @return le nom
+     */
+    public String getMfaEmetteur() {
+        return getString("app.title");
+    }
+
+    /**
+     * donne un texte du MFA. Ces textes sont fournis par la librairie.
+     *
+     * @param cle la clé
+     * @return le texte
+     */
+    public String getMfaString(String cle) {
+        return ResourceBundle.getBundle("com.cachat.prj.echo3.mfa.mfa", getLocale(), MfaManager.class.getClassLoader()).getString(cle);
     }
 
     /**
