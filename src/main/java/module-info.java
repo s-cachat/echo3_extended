@@ -23,6 +23,8 @@ module com.cachat.gui.echo3extended{
     requires com.google.gson;
     exports com.cachat.net;
     exports com.cachat.service;
+    exports com.cachat.prj.echo3.api;
+    opens com.cachat.prj.echo3.api;
     exports com.cachat.prj.echo3.base;
     exports com.cachat.prj.echo3.base.tables;
     exports com.cachat.prj.echo3.blockeditor;
@@ -32,6 +34,8 @@ module com.cachat.gui.echo3extended{
     exports com.cachat.prj.echo3.flotchart;
     exports com.cachat.prj.echo3.interfaces;
     exports com.cachat.prj.echo3.list;
+    exports com.cachat.prj.echo3.mfa;
+    opens com.cachat.prj.echo3.mfa;
     exports com.cachat.prj.echo3.models;
     exports com.cachat.prj.echo3.ng;
     exports com.cachat.prj.echo3.ng.able;

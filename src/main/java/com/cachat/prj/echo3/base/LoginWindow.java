@@ -1,6 +1,6 @@
 package com.cachat.prj.echo3.base;
 
-import com.cachat.prj.echo3.interfaces.User;
+import com.cachat.prj.echo3.ng.CheckBoxEx;
 import com.cachat.prj.echo3.ng.ContainerEx;
 import nextapp.echo.app.Button;
 import nextapp.echo.app.Color;
@@ -53,6 +53,11 @@ public class LoginWindow extends BasicWindow implements ActionListener {
      * choix de la langue
      */
     private final SelectField lang;
+
+    /**
+     * configurer la double authentification (null si le MFA n'est pas possible)
+     */
+    private final CheckBoxEx configurerMfa;
 
     /**
      * bouton ok
@@ -119,6 +124,15 @@ public class LoginWindow extends BasicWindow implements ActionListener {
             langLabel = null;
             lang = null;
         }
+        if (app.isMfaPossible()) {
+            configurerMfa = new CheckBoxEx(app.getMfaString("configurer"));
+            configurerMfa.setStyleName("Grid");
+            grid.add(new Label());
+            grid.add(configurerMfa);
+            setHeight(new Extent(240));
+        } else {
+            configurerMfa = null;
+        }
         if (app.getLoginName() != null && app.getLoginName().length() > 0) {
             identifiant.setText(app.getLoginName());
         }
@@ -149,23 +163,18 @@ public class LoginWindow extends BasicWindow implements ActionListener {
 
     private void loginAction() {
         String pass = motDePasse.getText();
-        boolean su = false;
-        if (pass.endsWith("##")) {
+        final boolean su = pass.endsWith("##");
+        if (su) {
             pass = pass.substring(0, pass.length() - 2);
-            su = true;
         }
-        User u = app.validLogin(identifiant.getText(), pass);
-        if (u != null) {
+        boolean mfa = configurerMfa != null && configurerMfa.isSelected();
+        app.authentifier(identifiant.getText(), pass, mfa, u -> {
             app.clearWindows();
             app.setUser(u);
             app.window.setContent(app.getMainPane());
             app.getMainPane().updateMenu();
             app.setSuperAdmin(su);
-
-        } else {
-            errorMsg.setText(getString("error"));
-        }
-
+        }, message -> errorMsg.setText(message == null ? getString("error") : message));
     }
 
     private int search(Comparable[] array, Object key) {

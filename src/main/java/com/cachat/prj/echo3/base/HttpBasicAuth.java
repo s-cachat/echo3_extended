@@ -6,6 +6,7 @@
 package com.cachat.prj.echo3.base;
 
 import com.cachat.prj.echo3.interfaces.User;
+import com.cachat.prj.echo3.mfa.MfaManager;
 import java.io.IOException;
 import java.text.ParseException;
 import jakarta.servlet.ServletException;
@@ -72,13 +73,15 @@ public class HttpBasicAuth {
     }
 
     /**
-     * valide l'authentification de l'utilisateur
+     * valide l'authentification de l'utilisateur. Le mot de passe seul est
+     * refusé si un second facteur est nécessaire.
      *
      * @param user son nom
      * @param pass son mot de passe
      * @return le user si il est valide, null sinon
      */
     protected static User validLogin(String user, String pass) {
-        return com.cachat.prj.echo3.security.SecurityManager.getInstance().validLogin(user, pass);
+        User u = com.cachat.prj.echo3.security.SecurityManager.getInstance().validLogin(user, pass);
+        return u == null || MfaManager.getInstance().isMotDePasseSuffisant(u) ? u : null;
     }
 }

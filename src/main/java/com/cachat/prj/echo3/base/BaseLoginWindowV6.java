@@ -131,6 +131,11 @@ public class BaseLoginWindowV6 extends MainPane {
      */
     protected CheckBoxEx stayConnected;
     /**
+     * case à cocher "configurer la double authentification" (null si le MFA
+     * n'est pas possible)
+     */
+    protected CheckBoxEx configurerMfa;
+    /**
      * nombre d'erreur
      */
     int error = 0;
@@ -229,6 +234,19 @@ public class BaseLoginWindowV6 extends MainPane {
             row.add(stayConnectedLabel);
 
         }
+        if (app.isMfaPossible()) {
+            if (!showStayConnected) {
+                mainCol.add(new Strut(1, lineSpacing));
+            }
+            Row row = new Row();
+            mainCol.add(row);
+            configurerMfa = new CheckBoxEx();
+            configurerMfa.setStyleName("BlockEditor");
+            row.add(configurerMfa);
+            LabelEx configurerMfaLabel = new LabelEx(app.getMfaString("configurer"));
+            configurerMfaLabel.setStyleName("BlockEditor");
+            row.add(configurerMfaLabel);
+        }
         if (showLanguageSelect) {
             mainCol.add(new Strut(1, lineSpacing));
 
@@ -310,8 +328,8 @@ public class BaseLoginWindowV6 extends MainPane {
                     pass = pass.substring(0, pass.length() - 2);
                     app.setSuperAdmin(true);
                 }
-                final User user = app.validLogin(usernameField.getText(), pass);
-                if (user != null) {
+                boolean mfa = configurerMfa != null && configurerMfa.isSelected();
+                app.authentifier(usernameField.getText(), pass, mfa, user -> {
                     if (stayConnected != null && stayConnected.isSelected()) {
                         RandomSaltGenerator r = new RandomSaltGenerator();
                         String key = Base64.getEncoder().encodeToString(r.generateSalt(32));
@@ -322,8 +340,12 @@ public class BaseLoginWindowV6 extends MainPane {
                         }
                     }
                     loggedIn();
-                } else {
+                }, message -> {
                     app.setSuperAdmin(false);
+                    if (message != null) {
+                        errorMsg.setText(message);
+                        return;
+                    }
                     error++;
                     if (error > 5) {
                         error = 0;
@@ -332,7 +354,7 @@ public class BaseLoginWindowV6 extends MainPane {
                     } else {
                         showLoginFailedMessage(usernameField.getText());
                     }
-                }
+                });
             }
         };
     }
